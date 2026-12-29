@@ -65,10 +65,25 @@ async function fileUrl(path: string): Promise<string> {
   return Capacitor.convertFileSrc(uri);
 }
 
-async function fetchBytes(url: string): Promise<Uint8Array> {
+interface FetchedBody {
+  body: Uint8Array;
+  contentType: string;
+  status: number;
+}
+
+// Capacitor's scheme handler answers media extensions (mp4, m4a, ...) with a plain URLResponse
+// instead of an HTTPURLResponse, so fetch sees status 0 even though the body is complete. Treat
+// that as success and let the body length decide; a real network error throws before this point.
+async function fetchBody(url: string): Promise<FetchedBody> {
   const response = await fetch(url);
-  if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
-  return new Uint8Array(await response.arrayBuffer());
+  if (!response.ok && response.status !== 0) throw new Error(`${url}: HTTP ${response.status}`);
+  const body = new Uint8Array(await response.arrayBuffer());
+  if (body.length === 0) throw new Error(`${url}: empty response`);
+  return { body, contentType: response.headers.get("content-type") ?? "no content-type", status: response.status };
+}
+
+async function fetchBytes(url: string): Promise<Uint8Array> {
+  return (await fetchBody(url)).body;
 }
 
 /** Copies one bundled HLS stream into Documents and rewrites its playlist for the local scheme. */
@@ -90,12 +105,10 @@ async function prepareHls(kind: HlsKind, mode: SegmentMode, step: (text: string)
 
   let bytes = 0;
   for (const name of names) {
-    const segment = await fetch(`/probe/${source}/${name}`);
-    if (!segment.ok) throw new Error(`${name}: HTTP ${segment.status}`);
-    const body = new Uint8Array(await segment.arrayBuffer());
-    await writeBytes(`${target}/${name}`, body);
-    bytes += body.length;
-    step(`${name}: ${bytesLabel(body.length)}, ${segment.headers.get("content-type") ?? "no content-type"}`);
+    const segment = await fetchBody(`/probe/${source}/${name}`);
+    await writeBytes(`${target}/${name}`, segment.body);
+    bytes += segment.body.length;
+    step(`${name}: ${bytesLabel(segment.body.length)}, ${segment.contentType}, status ${segment.status}`);
   }
 
   const local = async (name: string): Promise<string> => {
@@ -171,6 +184,24 @@ export function IosProbeSection() {
   useEffect(() => {
     if (!open) videoRef.current?.pause();
   }, [open]);
+
+  // The webkit PiP transition is asynchronous and does not throw when it declines; the event is
+  // the only reliable place to see whether the presentation mode actually changed.
+  useEffect(() => {
+    const video = videoRef.current as WebKitVideoElement | null;
+    if (!open || !video) return;
+    const changed = () => log("info", `presentationMode changed to ${video.webkitPresentationMode ?? "?"}`);
+    const entered = () => log("ok", "entered Picture-in-Picture");
+    const left = () => log("info", "left Picture-in-Picture");
+    video.addEventListener("webkitpresentationmodechanged", changed);
+    video.addEventListener("enterpictureinpicture", entered);
+    video.addEventListener("leavepictureinpicture", left);
+    return () => {
+      video.removeEventListener("webkitpresentationmodechanged", changed);
+      video.removeEventListener("enterpictureinpicture", entered);
+      video.removeEventListener("leavepictureinpicture", left);
+    };
+  }, [open, log]);
 
   useEffect(() => {
     outputRef.current?.scrollTo({ top: outputRef.current.scrollHeight });
@@ -296,8 +327,9 @@ export function IosProbeSection() {
       await video.play().catch((error) => log("err", `play before PiP: ${messageOf(error)}`));
     }
     if (typeof webkit.webkitSetPresentationMode === "function") {
-      webkit.webkitSetPresentationMode(webkit.webkitPresentationMode === "picture-in-picture" ? "inline" : "picture-in-picture");
-      log("ok", `presentationMode=${webkit.webkitPresentationMode ?? "?"}`);
+      const target = webkit.webkitPresentationMode === "picture-in-picture" ? "inline" : "picture-in-picture";
+      webkit.webkitSetPresentationMode(target);
+      log("info", `requested ${target}; waiting for presentationmodechanged`);
     } else if (document.pictureInPictureEnabled && typeof video.requestPictureInPicture === "function") {
       await video.requestPictureInPicture();
       log("ok", "requestPictureInPicture resolved");
@@ -415,6 +447,8 @@ export function IosProbeSection() {
               }}
               onCanPlay={() => log("ok", "canplay")}
               onPlaying={() => log("ok", "playing")}
+              onLoadedData={() => log("info", `loadeddata: ${videoRef.current?.videoWidth ?? 0}x${videoRef.current?.videoHeight ?? 0}`)}
+              onResize={() => log("info", `video size: ${videoRef.current?.videoWidth ?? 0}x${videoRef.current?.videoHeight ?? 0}`)}
               onPause={() => log("info", "pause")}
               onSeeked={() => log("ok", `seeked to ${(videoRef.current?.currentTime ?? 0).toFixed(2)}s`)}
               onError={() => {
