@@ -1,0 +1,112 @@
+# Builds the iOS app on a macOS runner and publishes an unsigned .ipa as an artifact.
+#
+# The app is unsigned because this repository holds no Apple certificate: Sideloadly, AltStore or
+# Xcode can sign the .ipa with a person's own Apple ID when installing it on a device. To sign it
+# here instead, add the certificate and provisioning profile as secrets and replace the
+# CODE_SIGNING_ALLOWED=NO step with the usual xcodebuild signing settings.
+name: iOS
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ios]
+    paths-ignore:
+      - "docs/**"
+      - "README*.md"
+      - "changelog.txt"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ipa:
+    name: Unsigned IPA
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build the web layer and copy it into the iOS project
+        env:
+          ANILIST_CLIENT_ID: ${{ secrets.ANILIST_CLIENT_ID }}
+          MAL_CLIENT_ID: ${{ secrets.MAL_CLIENT_ID }}
+          MAL_CLIENT_SECRET: ${{ secrets.MAL_CLIENT_SECRET }}
+          SHIKIMORI_CLIENT_ID: ${{ secrets.SHIKIMORI_CLIENT_ID }}
+          SHIKIMORI_CLIENT_SECRET: ${{ secrets.SHIKIMORI_CLIENT_SECRET }}
+        run: |
+          HIBIKI_MOBILE_TARGET=ios npx vite build -c vite.android.config.ts
+          npx cap sync ios
+
+      - name: Read the version
+        id: version
+        shell: bash
+        run: |
+          version=$(node -p "require('./package.json').version")
+          code=$(node -e "const [a,b,c]=require('./package.json').version.split('.').map(Number); console.log(a*10000+b*100+c)")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath ios/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            MARKETING_VERSION="${{ steps.version.outputs.version }}" \
+            CURRENT_PROJECT_VERSION="${{ steps.version.outputs.code }}" \
+            build
+
+      - name: Package the IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP="ios/DerivedData/Build/Products/Release-iphoneos/App.app"
+          if [ ! -d "$APP" ]; then
+            echo "The app bundle was not produced at $APP"
+            find ios/DerivedData/Build/Products -maxdepth 2 -type d || true
+            exit 1
+          fi
+          mkdir -p Payload
+          cp -R "$APP" Payload/App.app
+          zip -qry "hibiki-v${{ steps.version.outputs.version }}-unsigned.ipa" Payload
+          shasum -a 256 "hibiki-v${{ steps.version.outputs.version }}-unsigned.ipa" | tee "hibiki-v${{ steps.version.outputs.version }}-unsigned.ipa.sha256"
+
+      - name: Write a note
+        shell: bash
+        run: |
+          {
+            echo "### hibiki ${{ steps.version.outputs.version }} for iOS"
+            echo
+            echo "Unsigned IPA: install it with Sideloadly or AltStore, or sign it with your Apple ID in Xcode."
+            echo "The app targets iOS 16.4 and is not signed with a distribution certificate."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hibiki-ios-ipa
+          path: |
+            hibiki-v*-unsigned.ipa
+            hibiki-v*-unsigned.ipa.sha256
+          if-no-files-found: error
+          retention-days: 30

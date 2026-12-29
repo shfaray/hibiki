@@ -20,7 +20,7 @@
       "@shared/*": ["./src/shared/*"]
     }
   },
-  "include": ["./src/renderer", "src/shared", "src/core", "src/platform/types.ts", "src/platform/android"],
+  "include": ["./src/renderer", "src/shared", "src/core", "src/platform/types.ts", "src/platform/android", "src/platform/ios"],
   // Core's tests run under Node and are checked with its types by tsconfig.node.json.
   "exclude": ["src/core/**/*.test.ts", "src/core/**/*.testkit.ts"]
 }

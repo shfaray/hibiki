@@ -12,7 +12,7 @@ import type { UpdateKind } from "@shared/appUpdateSelection";
 import type { SourceInfo } from "@shared/types";
 import type * as schema from "../core/db/schema";
 
-export type PlatformKind = "electron" | "android";
+export type PlatformKind = "electron" | "android" | "ios";
 
 /** Features that exist on one platform only. The UI hides what a platform cannot do instead of
  * branching on the platform name. */

@@ -13,6 +13,11 @@ import { buildSecret } from "./scripts/buildSecret";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
 const shim = (name: string) => path.join(root, `src/platform/android/shims/${name}.ts`);
+// iOS uses the very same renderer bundle, with its own entry: HIBIKI_MOBILE_TARGET=ios swaps
+// android-entry.ts for ios-entry.ts. Everything else (the `mobile` class, viewport-fit, the
+// desktop-only splash strip) is shared.
+const mobileTarget = process.env.HIBIKI_MOBILE_TARGET === "ios" ? "ios" : "android";
+const mobileEntry = mobileTarget === "ios" ? "/ios-entry.ts" : "/android-entry.ts";
 // See vite.config.ts.
 const anilistClientId = buildSecret("ANILIST_CLIENT_ID", root);
 // Shikimori's and MyAnimeList's OAuth clients, from the same places. A desktop or phone app cannot
@@ -32,7 +37,7 @@ const androidEntry: Plugin = {
     order: "pre",
     handler: (html) => {
       const swaps: Array<[string, string]> = [
-        ['<script type="module" src="/src/main.tsx"></script>', '<script type="module" src="/android-entry.ts"></script>'],
+        ['<script type="module" src="/src/main.tsx"></script>', `<script type="module" src="${mobileEntry}"></script>`],
         // The page runs edge to edge and pads itself by env(safe-area-inset-*) (globals.css).
         ['<meta name="viewport" content="width=device-width, initial-scale=1.0" />', '<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />'],
         // `mobile:` utilities (the variant in styles/globals.css) and the mobile layout key off this class, present

@@ -3,6 +3,7 @@
 import type { PlayerLink, PlayerLinkPreference } from "@shared/types";
 import { getPlatform } from "../platform";
 import { logger } from "../logger";
+import { builtInResolverOf } from "../builtin/resolvers";
 
 // Room for one slow player on bad data and a fallback.
 const RESOLVE_TOTAL_TIMEOUT_MS = 90_000;
@@ -59,8 +60,13 @@ export class LinkResolver {
   }
 
   private resolverOf(link: PlayerLink): ResolverManifest | null {
-    // Each player of a source's video package keeps a health of its own.
-    if (link.resolver) return getPlatform().apkSources ? { id: `${link.resolver.sourceId}/${link.resolver.player}` } : null;
+    // Each player of a source's video package keeps a health of its own. Where no APK extension
+    // runs (iOS), the resolver built into the app opens the same player over plain HTTP.
+    if (link.resolver) {
+      const builtIn = builtInResolverOf(link.resolver.player);
+      if (builtIn) return { id: `${link.resolver.sourceId}/${link.resolver.player}` };
+      return getPlatform().apkSources ? { id: `${link.resolver.sourceId}/${link.resolver.player}` } : null;
+    }
     return null;
   }
 

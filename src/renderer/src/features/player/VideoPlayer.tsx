@@ -4,6 +4,7 @@ import type Hls from "hls.js";
 import type { Episode, PlayerLink, VideoSegment, WatchProgress } from "@shared/types";
 import type { PendingSourceSwitch } from "./types";
 import { cn } from "@/lib/cn";
+import { hibiki } from "@/lib/hibiki";
 import { log } from "@/lib/log";
 import { usePlayerPrefsStore } from "@/stores/playerPrefsStore";
 import { isMobile } from "@/lib/mobile";
@@ -540,7 +541,7 @@ export function VideoPlayer({ link, availableLinks, offlinePlayback, pickedByHan
         else togglePlay();
       }}
     >
-      <video ref={videoRef} crossOrigin="anonymous" autoPlay className={cn("h-full w-full", isMobile && videoFill ? "object-cover" : "object-contain")}>
+      <video ref={videoRef} crossOrigin={hibiki.platform === "ios" ? undefined : "anonymous"} playsInline autoPlay className={cn("h-full w-full", isMobile && videoFill ? "object-cover" : "object-contain")}>
         {/* Order matches subtitleOptions exactly - the mode-sync effect above matches this element's
             resulting TextTrack back to its option purely by DOM/textTracks index. */}
         {subtitleOptions.map((option) => (

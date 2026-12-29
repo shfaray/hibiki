@@ -329,8 +329,8 @@ export interface HibikiApi {
     set(factor: number): void;
     get(): number;
   };
-  /** `process.platform` of the host ("android" on the phone). */
-  platform: "aix" | "android" | "darwin" | "freebsd" | "haiku" | "linux" | "openbsd" | "sunos" | "win32" | "cygwin" | "netbsd";
+  /** `process.platform` of the host ("android" on the phone, "ios" in the iOS build). */
+  platform: "aix" | "android" | "ios" | "darwin" | "freebsd" | "haiku" | "linux" | "openbsd" | "sunos" | "win32" | "cygwin" | "netbsd";
   /**
    * The phone the app runs on: present only on Android, where the mobile layout uses it. Desktop has
    * no such surface (its window chrome lives in `window` above).

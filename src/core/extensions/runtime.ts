@@ -37,6 +37,7 @@ import { runBuiltIn } from "../builtin/run";
 import { enabledByDefault, readBuiltInState, updateBuiltInState } from "../builtin/state";
 import { dropVideoPackage, keepVideoPackage, type VideoPackageHost } from "../builtin/videoPackage";
 import { resolveWithVideoPackage } from "../builtin/resolve";
+import { builtInResolverOf } from "../builtin/resolvers";
 import { ExtensionStorage } from "./extensionStorage";
 import { isApkSource } from "./apkIds";
 import { withPlainStory, withTitleFacts } from "./titleFacts";
@@ -607,6 +608,19 @@ export class ExtensionRuntime {
 
   private attemptResolve(link: PlayerLink, deadline: number): Promise<PlayerLink[]> {
     if (!link.resolver) return Promise.resolve([]);
+    const builtIn = builtInResolverOf(link.resolver.player);
+    if (builtIn) {
+      return builtIn.resolve(link, getPlatform().http).then((streams) =>
+        streams.map((stream) => ({
+          ...stream,
+          playerName: link.playerName,
+          translation: link.translation,
+          videoId: link.videoId,
+          tokenLifetimeMs: link.tokenLifetimeMs ?? null,
+          segments: stream.segments && stream.segments.length > 0 ? stream.segments : link.segments,
+        })),
+      );
+    }
     return resolveWithVideoPackage(link, this.videoHost, (apkSourceId, hoster) => this.runApk<PlayerLink[]>("getHosterLinks", apkSourceId, [hoster]), deadline);
   }
 
