@@ -58,14 +58,48 @@ export function localFileLink({ filePath, durationMs, quality, subtitles: saved,
   };
 }
 
+const DATA_PLAYLIST_PREFIX = "data:application/vnd.apple.mpegurl;base64,";
+
+function playlistTextOf(url: string): string | null {
+  if (!url.startsWith(DATA_PLAYLIST_PREFIX)) return null;
+  try {
+    return decodeURIComponent(escape(atob(url.slice(DATA_PLAYLIST_PREFIX.length))));
+  } catch {
+    return null;
+  }
+}
+
+/** On iOS a data: HLS playlist is not reliable; write the same text as a cache file and return
+ * its capacitor:// URL. Desktop and Android keep the data: form. */
+async function rewritePlaylists(link: PlayerLink, file: DownloadedEpisodeFile, segments: LocalSegment[] | null): Promise<PlayerLink> {
+  const playlistUrl = typeof window !== "undefined" ? window.hibiki?.downloads.playlistUrl : undefined;
+  if (!playlistUrl) return link;
+  const suffix = segments ? "parts" : "whole";
+  const rewrite = async (url: string, kind: string): Promise<string> => {
+    const text = playlistTextOf(url);
+    if (!text) return url;
+    try {
+      return await playlistUrl(`${file.filePath}#${kind}#${suffix}`, text);
+    } catch (error) {
+      log.info("player", `could not write the local playlist: ${error instanceof Error ? error.message : String(error)}`);
+      return url;
+    }
+  };
+  const url = await rewrite(link.url, "video");
+  const audioUrl = link.audioUrl ? await rewrite(link.audioUrl, "audio") : undefined;
+  return { ...link, url, ...(audioUrl ? { audioUrl } : {}) };
+}
+
 /** The link of a downloaded episode, its MPEG-TS file split into the pieces it was downloaded in. */
 export async function openLocalFile(file: DownloadedEpisodeFile): Promise<PlayerLink> {
-  if (!/\.ts$/i.test(file.filePath) || !file.durationMs) return localFileLink(file);
-  const startedAt = performance.now();
-  const segments = await findLocalSegments(downloadFileUrl(file.filePath), file.durationMs).catch((error: unknown) => {
-    log.info("player", `downloaded copy not split: ${error instanceof Error ? error.message : String(error)}`);
-    return null;
-  });
-  log.info("player", `downloaded copy: ${segments ? `${segments.length} pieces` : "one piece"}, found in ${Math.round(performance.now() - startedAt)}ms`);
-  return localFileLink(file, segments);
+  let segments: LocalSegment[] | null = null;
+  if (/\.ts$/i.test(file.filePath) && file.durationMs) {
+    const startedAt = performance.now();
+    segments = await findLocalSegments(downloadFileUrl(file.filePath), file.durationMs).catch((error: unknown) => {
+      log.info("player", `downloaded copy not split: ${error instanceof Error ? error.message : String(error)}`);
+      return null;
+    });
+    log.info("player", `downloaded copy: ${segments ? `${segments.length} pieces` : "one piece"}, found in ${Math.round(performance.now() - startedAt)}ms`);
+  }
+  return rewritePlaylists(localFileLink(file, segments), file, segments);
 }

@@ -15,6 +15,7 @@ import { log, recentEntries, renderLog } from "../../core/logger";
 import { installPlatform } from "../../core/platform";
 import { trafficBreakdown } from "../../core/traffic";
 import { createSyncClientApi } from "../../core/api/sync";
+import { iosDownloadFileUrl, iosPlaylistUrl } from "./downloads";
 import { createIosPlatform } from "./index";
 
 declare const __APP_VERSION__: string;
@@ -53,6 +54,12 @@ export async function installIosHibiki(): Promise<void> {
     downloads: {
       ...core.downloads,
       onProgress: (callback) => events.on(IPC.downloadsProgress, (progress) => callback(progress as DownloadProgress)),
+      // The same Documents directory the native transport writes into, served by the WebView's
+      // own capacitor:// file handler (with Range for seeking).
+      fileUrl: iosDownloadFileUrl,
+      // iOS cannot load a data: HLS playlist reliably; the generated playlist is a cache file
+      // whose segment URLs are already absolute capacitor:// URLs.
+      playlistUrl: iosPlaylistUrl,
     },
     player: {
       registerHeaders: (url, headers) => platform.player.registerHeaders(url, headers),

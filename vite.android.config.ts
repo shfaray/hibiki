@@ -18,6 +18,9 @@ const shim = (name: string) => path.join(root, `src/platform/android/shims/${nam
 // desktop-only splash strip) is shared.
 const mobileTarget = process.env.HIBIKI_MOBILE_TARGET === "ios" ? "ios" : "android";
 const mobileEntry = mobileTarget === "ios" ? "/ios-entry.ts" : "/android-entry.ts";
+const mobileViewport = mobileTarget === "ios"
+  ? "width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+  : "width=device-width, initial-scale=1.0, viewport-fit=cover";
 // See vite.config.ts.
 const anilistClientId = buildSecret("ANILIST_CLIENT_ID", root);
 // Shikimori's and MyAnimeList's OAuth clients, from the same places. A desktop or phone app cannot
@@ -39,7 +42,7 @@ const androidEntry: Plugin = {
       const swaps: Array<[string, string]> = [
         ['<script type="module" src="/src/main.tsx"></script>', `<script type="module" src="${mobileEntry}"></script>`],
         // The page runs edge to edge and pads itself by env(safe-area-inset-*) (globals.css).
-        ['<meta name="viewport" content="width=device-width, initial-scale=1.0" />', '<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />'],
+        ['<meta name="viewport" content="width=device-width, initial-scale=1.0" />', `<meta name="viewport" content="${mobileViewport}" />`],
         // `mobile:` utilities (the variant in styles/globals.css) and the mobile layout key off this class, present
         // from the first paint so nothing lays out the desktop way first.
         ['<html lang="ru">', '<html lang="ru" class="mobile">'],

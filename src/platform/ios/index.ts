@@ -3,6 +3,7 @@
 // absent from the Platform, and the UI hides it by the capabilities it asks for.
 import type { EventsPort, Platform, PlatformPaths, PlayerPort } from "../types";
 import { createIosDb } from "./db";
+import { iosDownloadTransfer, prepareIosDownloads } from "./downloads";
 import { iosFiles } from "./files";
 import { iosHttp } from "./http";
 import { IOS_DATA_DIR } from "./files";
@@ -50,6 +51,7 @@ export async function createIosPlatform(version: string): Promise<{ platform: Pl
     profile: join(userData, "profile"),
   };
   await Promise.all([iosFiles.mkdir(paths.userData), iosFiles.mkdir(paths.extensions), iosFiles.mkdir(paths.extensionStorage), iosFiles.mkdir(paths.downloads), iosFiles.mkdir(paths.profile)]);
+  await prepareIosDownloads();
   const db = createIosDb(paths.database);
   const events = new IosEvents();
   const platform: Platform = {
@@ -70,12 +72,7 @@ export async function createIosPlatform(version: string): Promise<{ platform: Pl
       decrypt: (value) => decryptValue(value),
     },
     http: iosHttp,
-    downloads: {
-      // Offline episodes are not in this build yet: the download UI reports the failure it gets.
-      fetchToFile: async () => {
-        throw new Error("Downloads are not available on this build");
-      },
-    },
+    downloads: iosDownloadTransfer,
     db,
     browser: {
       solveChallenge: async () => null,

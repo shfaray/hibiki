@@ -65,6 +65,8 @@ Cloudflare, все три трекера и deep links. Это лучший ба
 - Локальная SQLite (`sql.js`), история, библиотека, прогресс — работают.
 - Резолверы Kodik (HLS) и Aksor (обычно DASH) живут в общем ядре
   (`src/core/builtin/resolvers.ts`), без APK-расширения.
+- **4.2.0:** реализован нативный транспорт скачиваний `HibikiDownloads` и iOS-порт
+  `DownloadTransferPort`; проверка скачивания Kodik-серии на устройстве ещё идёт.
 
 ### 1.2. Как устроен порт
 
@@ -79,13 +81,14 @@ Cloudflare, все три трекера и deep links. Это лучший ба
 | `files.ts` | `@capacitor/filesystem`, `Directory.Data` |
 | `db.ts` | `sql.js`, файл `Documents/hibiki.db` |
 | `http.ts` | `CapacitorHttp` (нативный URLSession) |
+| `downloads.ts` | `DownloadTransferPort` через `HibikiDownloads`; `fileUrl` и плейлисты для плеера |
 
 Всё, чего нет, — заглушки в `index.ts` и `bootstrap.ts`:
 
 | Возможность | Сейчас | Где |
 |---|---|---|
 | Web-логин, Cloudflare | `browser.login` → `[]`, `solveChallenge` → `null` | `src/platform/ios/index.ts` |
-| Скачивания | `downloads.fetchToFile` бросает ошибку | `src/platform/ios/index.ts` |
+| Скачивания | Транспорт есть; идёт проверка на устройстве | `src/platform/ios/downloads.ts`, `ios/plugins/hibiki-downloads/` |
 | Синхронизация с ПК | `syncTransport` отсутствует | `src/platform/ios/index.ts` |
 | Системные уведомления | `newEpisodes.notify` → `false` | `src/platform/ios/bootstrap.ts` |
 | Бэкап | `backup.create/restore` → `null` | `src/platform/ios/bootstrap.ts` |
@@ -118,6 +121,8 @@ Cloudflare, все три трекера и deep links. Это лучший ба
 - В `UIBackgroundModes` уже есть `audio` (P0); режима `fetch` для фоновых задач ещё нет.
 - Плагинов `@capacitor/app`, `@capacitor/browser`, `@capacitor/local-notifications`,
   `@capacitor/screen-orientation`, `@capacitor/share`, `@capacitor/file-transfer`.
+- Фонового `URLSession` для скачиваний: сейчас трансфер идёт, пока приложение активно.
+- Лимита хранилища и проверки свободного места для скачанных серий.
 - `NSLocalNetworkUsageDescription` для синхронизации.
 
 Механизм собственных Swift-плагинов без Xcode уже есть: `ios/plugins/`, W0 ниже.
@@ -128,7 +133,7 @@ Cloudflare, все три трекера и deep links. Это лучший ба
 
 | Ограничение | Следствие |
 |---|---|
-| **Нет Mac.** Сборка только в GitHub Actions (`macos-26-intel`), отладчика и симулятора нет. | Любой Swift пишется вслепую. Цикл правки — 15–20 минут. Нативные фичи должны быть маленькими и с явными логами. Везде, где есть официальный плагин, свой не пишем. |
+| **Нет Mac.** Сборка только в GitHub Actions (`macos-26-intel`), отладчика и симулятора нет. | Любой Swift пишется вслепую. Цикл правки — 15–20 минут. Нативные фичи должны быть маленькими и с явными логами. Везде, где есть официальный плагин, свой не пишем. SwiftPM-пакеты и checkouts кешируются между запусками (`actions/cache`), но первый запуск после смены зависимостей всё равно тянет `ion-ios-filesystem` с GitHub. |
 | **Бесплатный Apple ID, подпись 7 дней.** | Каждый релиз — переподписать и переустановить. Нельзя рассчитывать на Push Notifications, Associated Domains, App Groups. Background Modes, локальные уведомления, Keychain, локальная сеть — доступны. |
 | **Публичный GitHub-репозиторий.** | Никаких секретов, Apple ID, сертификатов и `PATCH.md` в репозитории. Клиентские секреты трекеров и так попадают в бандл — это осознанно, но новые секреты не добавляем. |
 | **Минимальная iOS 16.4.** | Всё, что появилось в 17.1+ (`ManagedMediaSource`), должно быть за feature-detect и не ломать 16.4. |
@@ -385,20 +390,23 @@ localStorage требует перезагрузки страницы; боль�
 
 ### W5. Скачивания и офлайн-воспроизведение — P2
 
-**Зачем.** Сейчас `downloads.fetchToFile` бросает «Downloads are not available on this
-build». При этом общий загрузчик уже умеет HLS, resume, отдельную аудиодорожку и
-субтитры.
+**Зачем.** До 4.2.0 `downloads.fetchToFile` бросал «Downloads are not available on this
+build». В 4.2.0 маршрут B реализован, но первая проверка на iPhone выявила блокер:
+загрузка падает с `network error: unsupported URL`. Офлайн-воспроизведение и возобновление
+пока не проверены. Общий загрузчик уже умеет HLS, resume, отдельную аудиодорожку и субтитры.
 
 **Что уже есть.**
 
 - `src/core/api/downloads.ts`: `downloadHls`, `downloadDirect`, `downloadSubtitles`,
   очередь, пауза, отмена, прогресс.
-- `DownloadTransferPort` (`src/platform/types.ts`) — единственная точка, которой не
-  хватает.
+- `DownloadTransferPort` (`src/platform/types.ts`) и его iOS-адаптер
+  `src/platform/ios/downloads.ts`.
+- `ios/plugins/hibiki-downloads/`: `URLSession`-транспорт `open/pipe/cancel`, append,
+  buffered, progress, Range.
 - `downloadFileUrl` (`src/renderer/src/lib/hibiki.ts`) умеет `hibiki.downloads.fileUrl`;
-  Android отдаёт `Capacitor.convertFileSrc`.
-- `localFileLink` (`src/renderer/src/features/watch/localFileLink.ts`) собирает
-  `data:`-плейлист для `.ts`/`.m4s` и ссылается на файлы через `downloadFileUrl`.
+  iOS отдаёт `capacitor://` на файл в `Documents`.
+- `localFileLink` (`src/renderer/src/features/watch/localFileLink.ts`) на iOS пишет
+  плейлист в Cache через `hibiki.downloads.playlistUrl`, а не отдаёт `data:`.
 
 **Три маршрута.**
 
@@ -424,11 +432,11 @@ build». При этом общий загрузчик уже умеет HLS, re
 - Минус: нельзя экспортировать, завязано на нативный плеер, долго.
 - Плюс: надёжнее всего, PiP/фон бесплатно.
 
-**Рекомендация:** сначала спайк A на 1–2 дня (скачать один эпизод, убить приложение,
-включить авиарежим, воспроизвести). Если `convertFileSrc` + `.m3u8` работают — ship A.
-Если нет — B. C рассматривать только вместе с W8.
+**Выбранный маршрут:** B. Спайк A подтвердил воспроизведение, но base64 на каждом
+сегменте и отсутствие Range для больших MP4 делают его плохим для реальных серий.
+В 4.2.0 B реализован; A остаётся запасным, C — только если понадобится нативный плеер.
 
-**Спайк (обязателен до оценки):**
+**Спайк (пройден 29.12.2026):**
 
 1. Взять готовый `.ts`/`.m4s` (или скачать вручную), положить в `Documents`.
 2. Открыть в WKWebView через `Capacitor.convertFileSrc`:
@@ -440,18 +448,27 @@ build». При этом общий загрузчик уже умеет HLS, re
 
 **Шаги реализации (маршрут A/B):**
 
-1. `src/platform/ios/downloads.ts` — порт.
-2. `createIosPlatform`: `downloads`, `fileUrl`.
-3. `localFileLink`: для iOS писать плейлист файлом, а не `data:`.
-4. Очередь и прогресс уже есть; проверить, что события доходят.
-5. Хранилище: `paths.downloads` внутри `Documents`; показать размер, удаление.
-6. Фон: iOS приостановит JS при уходе в фон. Либо `URLSession` background (B), либо
+1. [x] `src/platform/ios/downloads.ts` — порт.
+2. [x] `createIosPlatform`: `downloads`, `fileUrl`; `playlistUrl` для iOS.
+3. [x] `localFileLink`: для iOS писать плейлист файлом, а не `data:`.
+4. [ ] Очередь и прогресс уже есть; проверить, что события доходят на устройстве.
+5. [ ] Хранилище: `paths.downloads` внутри `Documents`; показать размер, удаление.
+6. [ ] Фон: iOS приостановит JS при уходе в фон. Либо `URLSession` background (B), либо
    честно писать «скачивание продолжится, когда приложение откроется» (A).
-7. Проверить нехватку места и отмену.
+7. [ ] Проверить нехватку места и отмену.
 
 **Готово, когда:** эпизод Kodik скачивается, приложение убивается, авиарежим, эпизод
 играет; перемотка работает; субтитры на месте; повторный запуск продолжает с места
 паузы; удаление чистит все части.
+
+**Статус 4.2.0 (29.12.2026):** реализован iOS-транспорт `HibikiDownloads`:
+`URLSession` с `open/pipe/cancel`, append для HLS-сегментов, progress и Range для MP4;
+`DownloadTransferPort` подключён, `fileUrl` идёт через Documents, сгенерированный
+`.m3u8` пишется в Cache. CI собрал IPA; базовые проверки прошли. Первая проверка на
+устройстве: загрузка не работает (`network error: unsupported URL`). Следующий фикс
+нормализует и валидирует URL перед передачей в URLSession; затем нужен повторный CI и
+тест на том же эпизоде. Только после этого проверять авиарежим, seek, паузу/продолжение,
+удаление и нехватку места. Не считать W5 проверенным на устройстве до полного прохода.
 
 **Статус после 4.1.1 (29.12.2026):** локальный MP4, TS-HLS и fMP4-HLS играют через
 `capacitor://`; TS проверен и с относительными, и с абсолютными URL сегментов.
@@ -805,7 +822,7 @@ W9-интеграция и полировка W8 — в P3. Следующий �
 | Aniyomi/APK-источники | W12 | Нативно невозможно; JS-порты или remote host |
 | Вход в AniList / MyAnimeList / Shikimori | W2 | Реализуемо, 2–4 дня |
 | Аккаунт YummyAnime, комментарии, синк | W1 | Реализуемо, 4–7 дней |
-| Скачивание серий | W5 | Реализуемо, 5–15 дней, зависит от спайка |
+| Скачивание серий | W5 | Транспорт готов в 4.2.0; осталась проверка на устройстве |
 | Синхронизация с компьютером | W6 | Реализуемо, 7–14 дней |
 | Push-уведомления | W7 | Только локальные + фон; настоящий APNs — платный аккаунт + сервер |
 | Picture-in-Picture | W8 | Работает через web-API; нативный AVPlayer не обязателен (P0) |
@@ -901,7 +918,7 @@ npm run test:main
 | Локальный плагин не подхватывается SPM | Средняя | Высокое | Спайк W0; запасной скрипт pbxproj |
 | WKWebView-логин не проходит (капча/UA) | Средняя | Среднее | UA, `clearOrigin`, окно вместо headless, логи |
 | OAuth-редирект не возвращается | Средняя | Среднее | ASWebAuthenticationSession, тест на каждом трекере |
-| Офлайн-HLS не играет через кастомную схему | Высокая | Высокое | Спайк W5; локальный HTTP-сервер; AVAssetDownloadTask |
+| Офлайн-HLS не играет через кастомную схему | Низкая | Высокое | P0/W5 подтвердили MP4, TS и fMP4; остаётся проверка реальной серии |
 | Фоновые задачи iOS не запускаются | Высокая | Среднее | Не обещать мгновенные пуши; проверять при открытии |
 | PiP/фон не работают в web-плеере | Низкая | Среднее | P0 подтвердил оба; нативный AVPlayer остаётся запасным вариантом |
 | MMS не работает в WKWebView | Средняя | Среднее | Спайк W9; HLS-фолбэк |
@@ -951,9 +968,12 @@ npm run test:main
 
 ## 12. Ближайшие шаги
 
-- [ ] **Следующий билд (4.1.2): экспорт лога на iOS.** Сейчас `logs.export()` делает
-  Blob + `<a download>`, а WKWebView не открывает такой download как share sheet.
-  Писать текст в `Directory.Cache` и отдавать файл через `@capacitor/share`
+- [ ] **W5: проверить 4.2.0 на устройстве.** Скачать Kodik-серию, убить приложение,
+  включить авиарежим, воспроизвести, перемотать, поставить на паузу и продолжить,
+  удалить — файлы должны исчезнуть.
+- [ ] **4.2.1: экспорт лога на iOS.** Сейчас `logs.export()` делает Blob + `<a download>`,
+  а WKWebView не открывает такой download как share sheet. Писать текст в
+  `Directory.Cache` и отдавать файл через `@capacitor/share`
   (`UIActivityViewController`), затем проверить на устройстве. Это дешевле, чем
   просить пользователя копировать лог вручную.
 - [x] W0: собрать плагин-пробу и проверить вызов на устройстве — `ping` и `info` работают.
@@ -990,6 +1010,8 @@ npm run test:main
 | `src/platform/ios/bootstrap.ts` | `window.hibiki`, уведомления, бэкап, `device`, deep links |
 | `src/platform/ios/http.ts` | `CapacitorHttp`; сюда придёт W10 |
 | `src/platform/ios/files.ts` | файлы в `Directory.Data` |
+| `src/platform/ios/downloads.ts` | `DownloadTransferPort`, `fileUrl` и плейлисты для iOS |
+| `ios/plugins/hibiki-downloads/` | Swift-транспорт `URLSession`: open/pipe/cancel, append, progress |
 | `src/platform/ios/db.ts` | `sql.js` и миграции |
 | `src/core/extensions/runtime.ts` | `loginWeb`, вызовы источников |
 | `src/core/extensions/cloudflare.ts` | `solveChallenge`, `openSite`, clearances |

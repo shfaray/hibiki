@@ -1,0 +1,22 @@
+{
+  "name": "hibiki-downloads",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Native URLSession download transport for the iOS build: streams a response to a file, appends segments and reports progress.",
+  "main": "dist/esm/index.js",
+  "module": "dist/esm/index.js",
+  "types": "dist/esm/definitions.d.ts",
+  "files": [
+    "dist/",
+    "ios/Sources/",
+    "Package.swift"
+  ],
+  "capacitor": {
+    "ios": {
+      "src": "ios"
+    }
+  },
+  "peerDependencies": {
+    "@capacitor/core": ">=9.0.0"
+  }
+}

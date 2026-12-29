@@ -1,6 +1,6 @@
 {
   "name": "hibiki-desktop",
-  "version": "4.1.1",
+  "version": "4.2.0",
   "description": "Anime client",
   "private": true,
   "type": "module",
@@ -72,6 +72,7 @@
     "electron": "^45.8.1",
     "electron-builder": "^26.18.0",
     "fflate": "^0.8.4",
+    "hibiki-downloads": "file:ios/plugins/hibiki-downloads",
     "hibiki-probe": "file:ios/plugins/hibiki-probe",
     "hls.js": "1.7.4",
     "i18next": "^27.2.13",
