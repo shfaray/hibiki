@@ -49,6 +49,15 @@ jobs:
           HIBIKI_MOBILE_TARGET=ios npx vite build -c vite.android.config.ts
           npx cap sync ios
 
+      # P0: a local plugin that silently falls out of the SPM project would build and fail only
+      # when JS calls it on the phone. Catch that here instead.
+      - name: Verify the local probe plugin is linked
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -q 'HibikiProbe' ios/App/CapApp-SPM/Package.swift
+          grep -q 'HibikiProbePlugin' ios/App/App/capacitor.config.json
+
       - name: Read the version
         id: version
         shell: bash
@@ -109,4 +118,13 @@ jobs:
             hibiki-v*-unsigned.ipa
             hibiki-v*-unsigned.ipa.sha256
           if-no-files-found: error
+          retention-days: 30
+
+      # Optional, but the only way to symbolicate a device crash without a Mac: keep the dSYM
+      # alongside the IPA for the same 30 days.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hibiki-ios-dsym
+          path: ios/DerivedData/Build/Products/Release-iphoneos/*.dSYM
+          if-no-files-found: ignore
           retention-days: 30
