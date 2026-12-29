@@ -15,5 +15,5 @@
     "react/preserve-manual-memoization": "off",
     "react/use-memo": "off"
   },
-  "ignorePatterns": ["/android", "/apk-host", "/native", "/temp"]
+  "ignorePatterns": ["/android", "/apk-host", "/native", "/temp", "/src/renderer/public"]
 }

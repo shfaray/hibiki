@@ -74,5 +74,11 @@ temp/
 # iOS IPA output
 dist-ios/
 
+# Local Capacitor plugins keep a few hand-written JS files in dist/ (no build step for them).
+!ios/plugins/
+!ios/plugins/*/
+!ios/plugins/*/dist/
+!ios/plugins/*/dist/**
+
 # Stray Electron main bundle emitted into the repository root
 /index.js

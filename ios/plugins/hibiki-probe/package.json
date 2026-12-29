@@ -1,0 +1,22 @@
+{
+  "name": "hibiki-probe",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Native P0 probe for the iOS build: proves local Swift plugin packaging and exposes AVFoundation checks used by the device lab.",
+  "main": "dist/esm/index.js",
+  "module": "dist/esm/index.js",
+  "types": "dist/esm/definitions.d.ts",
+  "files": [
+    "dist/",
+    "ios/Sources/",
+    "Package.swift"
+  ],
+  "capacitor": {
+    "ios": {
+      "src": "ios"
+    }
+  },
+  "peerDependencies": {
+    "@capacitor/core": ">=9.0.0"
+  }
+}

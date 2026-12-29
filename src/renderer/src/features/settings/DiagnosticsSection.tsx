@@ -7,6 +7,7 @@ import { Switch } from "@/components/Switch";
 import { hibiki, type LogEntry } from "@/lib/hibiki";
 import type { MemorySnapshot } from "@shared/types";
 import { SettingsSection, SettingsRow } from "./primitives";
+import { IosProbeSection } from "./IosProbeSection";
 import { type BackupStatus } from "./BackupSection";
 
 // Diagnostics. The failures this app actually gets reported for (an episode that "sometimes"
@@ -51,6 +52,8 @@ export function DiagnosticsSection() {
 
   return (
     <>
+    {/* P0 device lab: only on the phone whose native APIs it exercises. */}
+    {hibiki.platform === "ios" && <IosProbeSection />}
     <SettingsSection>
       <SettingsRow icon={<ScrollText className="h-[18px] w-[18px]" strokeWidth={2} />}>
         <p className="text-sm font-semibold text-text">{t("settings.diagnostics.export")}</p>
