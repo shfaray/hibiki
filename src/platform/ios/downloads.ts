@@ -6,6 +6,7 @@ import { Directory, Encoding, Filesystem } from "@capacitor/filesystem";
 import type { PluginListenerHandle } from "@capacitor/core";
 import { HibikiDownloads } from "hibiki-downloads";
 import type { DownloadTransferPort, FetchToFileRequest } from "../types";
+import { iosHttpUrl } from "./url";
 
 let documentsPath: string | null = null;
 let nextId = 0;
@@ -93,7 +94,7 @@ export const iosDownloadTransfer: DownloadTransferPort = {
         request.onProgress?.(event.received, total);
       });
       stopIfAborted();
-      const opened = await HibikiDownloads.open({ id, url: request.url, headers: request.headers });
+      const opened = await HibikiDownloads.open({ id, url: iosHttpUrl(request.url), headers: request.headers });
       if (request.signal?.aborted) {
         await HibikiDownloads.cancel({ id }).catch(() => undefined);
         stopIfAborted();

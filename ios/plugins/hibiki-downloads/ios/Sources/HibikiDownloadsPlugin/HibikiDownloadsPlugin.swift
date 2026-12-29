@@ -20,8 +20,16 @@ public class HibikiDownloadsPlugin: CAPPlugin, CAPBridgedPlugin {
     private var sessions: [String: DownloadSession] = [:]
 
     @objc func open(_ call: CAPPluginCall) {
-        guard let id = call.getString("id"), let urlString = call.getString("url"), let url = URL(string: urlString) else {
+        guard let id = call.getString("id"), let urlString = call.getString("url") else {
             call.reject("id and url are required")
+            return
+        }
+        let trimmedUrl = urlString.trimmingCharacters(in: .whitespacesAndNewlines)
+        let absoluteUrl = trimmedUrl.hasPrefix("//") ? "https:\(trimmedUrl)" : trimmedUrl
+        guard let url = URL(string: absoluteUrl),
+              let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme),
+              url.host != nil else {
+            call.reject("Unsupported URL: expected an absolute HTTP(S) address")
             return
         }
         var request = URLRequest(url: url)

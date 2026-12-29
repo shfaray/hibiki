@@ -3,6 +3,7 @@
 // (the local web check) the same code falls back to fetch.
 import { Capacitor, CapacitorHttp } from "@capacitor/core";
 import type { HttpPort, HttpRequest, HttpResponse } from "../types";
+import { iosHttpUrl } from "./url";
 
 function headerValues(value: unknown): string[] {
   if (Array.isArray(value)) return value.map(String);
@@ -33,6 +34,7 @@ function timeoutError(): Error {
 export const iosHttp: HttpPort = {
   async request(request: HttpRequest): Promise<HttpResponse> {
     if (request.signal?.aborted) throw Object.assign(new Error("This operation was aborted"), { name: "AbortError" });
+    const url = iosHttpUrl(request.url);
 
     let timer: ReturnType<typeof setTimeout> | null = null;
     let rejectAbort: ((error: Error) => void) | null = null;
@@ -48,7 +50,7 @@ export const iosHttp: HttpPort = {
     const run = async (): Promise<HttpResponse> => {
       if (Capacitor.isNativePlatform()) {
         const response = await CapacitorHttp.request({
-          url: request.url,
+          url,
           method: (request.method ?? "GET").toUpperCase(),
           headers: request.headers,
           data: request.body,
@@ -59,13 +61,13 @@ export const iosHttp: HttpPort = {
         });
         return {
           status: response.status,
-          url: response.url || request.url,
+          url: response.url || url,
           headers: normalizeHeaders(response.headers as unknown as Record<string, unknown>),
           body: bodyOf(response.data),
         };
       }
 
-      const response = await fetch(request.url, {
+      const response = await fetch(url, {
         method: request.method ?? "GET",
         headers: request.headers,
         body: request.body,
