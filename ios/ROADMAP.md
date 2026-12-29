@@ -113,11 +113,12 @@ Cloudflare, все три трекера и deep links. Это лучший ба
 
 ### 1.4. Чего в iOS-проекте пока нет
 
-- `UIBackgroundModes` в `ios/App/App/Info.plist` (нет `audio`, `fetch`).
+- В `UIBackgroundModes` уже есть `audio` (P0); режима `fetch` для фоновых задач ещё нет.
 - Плагинов `@capacitor/app`, `@capacitor/browser`, `@capacitor/local-notifications`,
   `@capacitor/screen-orientation`, `@capacitor/share`, `@capacitor/file-transfer`.
-- Механизма добавления собственных Swift-плагинов без Xcode (см. W0).
 - `NSLocalNetworkUsageDescription` для синхронизации.
+
+Механизм собственных Swift-плагинов без Xcode уже есть: `ios/plugins/`, W0 ниже.
 
 ---
 
@@ -192,12 +193,12 @@ WKWebView-мост, нужно понять, как файл попадает в
 **Готово, когда:** тривиальный плагин вызывается из JS на устройстве, а его исходники
 лежат в репозитории и собираются без ручных действий в Xcode.
 
-**Статус на 29.12.2026:** локальный пакет `ios/plugins/hibiki-probe` подключён через
-`file:`-зависимость. `npx cap sync ios` находит его, добавляет `HibikiProbe` в
+**Статус на 29.12.2026:** W0 закрыт. Локальный пакет `ios/plugins/hibiki-probe`
+подключён через `file:`-зависимость; `npx cap sync ios` добавляет `HibikiProbe` в
 `ios/App/CapApp-SPM/Package.swift` и `HibikiProbePlugin` в `packageClassList`.
-Локальная веб-сборка, typecheck и тесты проходят. CI собрал 4.1.0
-([run 52449379629](https://github.com/shfaray/hibiki/actions/runs/52449379629));
-`HibikiProbePlugin` есть в бинарнике. Осталось вызвать `HibikiProbe.ping()` на устройстве.
+CI собрал 4.1.0 ([run 52449379629](https://github.com/shfaray/hibiki/actions/runs/52449379629)),
+`HibikiProbePlugin` есть в бинарнике, а на устройстве `HibikiProbe.ping()` вернул
+`pong`, `info` — модель, iOS 27.3.1 и `backgroundModes=["audio"]`.
 
 **Оценка:** 2–4 дня.
 **Риск:** Capacitor CLI может не считать `file:`-пакет плагином. Тогда — скрипт правки
@@ -450,12 +451,12 @@ build». При этом общий загрузчик уже умеет HLS, re
 играет; перемотка работает; субтитры на месте; повторный запуск продолжает с места
 паузы; удаление чистит все части.
 
-**Статус после первого запуска (29.12.2026):** локальный TS-HLS играет через
-`capacitor://` в обоих вариантах — с относительными и с абсолютными URL сегментов.
-Seek по локальному плейлисту работает, `seekable=0.00-6.00`. MP4 и fMP4 в первом
-прогоне не проверились из-за ошибки самой лаборатории: Capacitor отдаёт media-расширения
-(`.mp4`) как `URLResponse`, поэтому `fetch` видит status 0. Исправлено в 4.1.1;
-после перепроверки fMP4 маршрут A можно считать подтверждённым по воспроизведению.
+**Статус после 4.1.1 (29.12.2026):** локальный MP4, TS-HLS и fMP4-HLS играют через
+`capacitor://`; TS проверен и с относительными, и с абсолютными URL сегментов.
+Seek по локальному плейлисту работает, `seekable=0.00-6.00`. Ошибка первого прогона
+была в лаборатории: Capacitor отдаёт media-расширения (`.mp4`) как `URLResponse`,
+поэтому `fetch` видит status 0. После исправления маршрут A подтверждён по
+воспроизведению; остались очередь, resume и реальные размеры сегментов.
 
 **Оценка:** A — 5–8 дней; B — 10–15 дней; C — вместе с W8.
 **Риски:** AVFoundation и кастомные схемы; `data:`-плейлисты; размер сегментов; фон;
@@ -597,13 +598,13 @@ pass-through; `Info.plist` без `UIBackgroundModes`.
 звук идёт при заблокированном экране, AirPlay видит устройство, перемотка и resume
 работают, Kodik HLS не регрессировал, меню озвучек/качества доступно.
 
-**Статус после первого запуска (29.12.2026):** `AVAudioSession` переключается в
+**Статус после 4.1.1 (29.12.2026):** `AVAudioSession` переключается в
 `.playback/.moviePlayback`, `backgroundModes=["audio"]`, маршрут `Speaker:Speaker`.
-В логе видео оставалось `playing` при переходе hidden/visible, но полноценная
-блокировка экрана на 15 секунд в первом прогоне не была выполнена. PiP API есть
-(`document=true`, `webkitSet=true`, `webkitSupports=true`), но
-`webkitSetPresentationMode("picture-in-picture")` оставил `mode=inline`; нужен
-отдельный тест с ожиданием события и, вероятно, нативный `AVPictureInPictureController`.
+PiP через `webkitSetPresentationMode("picture-in-picture")` на устройстве работает
+(после добавления ожидания события `presentationmodechanged`). В коротком тесте
+видео оставалось `playing` при переходе hidden/visible. Для решения «нативный плеер
+не нужен» остаётся проверить 15+ секунд с заблокированным экраном на реальном эпизоде
+и AirPlay; если и это работает, W8 сводится к настройкам, а не к своему AVPlayer.
 
 **Оценка:** 15–30 дней.
 **Риски:** без Mac это самый дорогой проект; повторить функциональность web-плеера
@@ -786,6 +787,10 @@ App Store не рассматриваем.
 Порядок можно менять: W10 (прокси) и W6 (синк) независимы; если прокси нужен раньше —
 делать после P1.
 
+**Статус P0 на 29.12.2026:** W0, W5 и W9 подтверждены на устройстве; W8 — PiP
+работает, остался один тест фоновой блокировки экрана. P0 можно закрывать и переходить
+к P1; W5-реализация и W8-тест остаются в P2/P3.
+
 ---
 
 ## 6. Соответствие `BUILD_REPORT.md`
@@ -945,10 +950,10 @@ npm run test:main
   (`UIActivityViewController`), затем проверить на устройстве. Это дешевле, чем
   просить пользователя копировать лог вручную.
 - [x] W0: собрать плагин-пробу и проверить вызов на устройстве — `ping` и `info` работают.
-- [ ] W5-спайк: локальный `.ts`/`.m4s` через `convertFileSrc` и `.m3u8` — TS играет; MP4/fMP4 ждут 4.1.1.
-- [ ] W8-спайк: `UIBackgroundModes: audio` + `AVAudioSession` + PiP — звук есть, PiP не переключился.
+- [x] W5-спайк: локальный `.ts`/`.m4s` через `convertFileSrc` и `.m3u8` — MP4, TS и fMP4 играют.
+- [ ] W8-спайк: `UIBackgroundModes: audio` + `AVAudioSession` + PiP — PiP работает; остался фон на заблокированном экране.
 - [x] W9-спайк: `ManagedMediaSource` в WKWebView + dash.js — работает.
-- [ ] Записать результаты спайков в этот файл (раздел 13) — после перепроверки W5.
+- [x] Записать результаты спайков в этот файл (раздел 13).
 - [ ] Начать W2 (deep links) — самый дешёвый видимый эффект.
 - [ ] Начать W1 (WKWebView) — самый большой эффект.
 
@@ -961,8 +966,8 @@ npm run test:main
 | Дата | Спайк | Результат | Решение |
 |---|---|---|---|
 | 29.12.2026 | W0: локальный Swift-плагин | `hibiki-probe` найден `cap sync`, попал в `Package.swift` и `packageClassList`; CI собрал 4.1.0; на устройстве `ping` вернул `pong`, `info` отдал модель, iOS 27.3.1 и `backgroundModes=["audio"]` | W0 закрыт |
-| 29.12.2026 | W5: локальный HLS | TS-HLS играет в relative и absolute вариантах, seek `0.00-6.00` работает; MP4 и fMP4 упали на `HTTP 0` из-за проверки `fetch` для media-расширений, а не из-за AVFoundation | исправить лабораторию, перепроверить в 4.1.1 |
-| 29.12.2026 | W8: фон и PiP | `AVAudioSession` `.playback/.moviePlayback` включается, звук остаётся `playing` при hidden/visible; PiP API есть, но `webkitSetPresentationMode` оставил `inline` | нужен отдельный тест блокировки экрана и, вероятно, нативный PiP |
+| 29.12.2026 | W5: локальный HLS, повтор в 4.1.1 | MP4 и fMP4 после исправления `fetch` играют; TS играет в relative и absolute вариантах, seek `0.00-6.00` работает; причина первого падения была в лаборатории (`status 0` для media-расширений), не в AVFoundation | маршрут A подтверждён; делать загрузчик и локальный плейлист |
+| 29.12.2026 | W8: фон и PiP, повтор в 4.1.1 | `AVAudioSession` `.playback/.moviePlayback` включается; PiP через `webkitSetPresentationMode` работает; в коротком тесте видео остаётся `playing` при hidden/visible | остался тест 15+ секунд с заблокированным экраном и AirPlay; если пройдёт — нативный AVPlayer не обязателен |
 | 29.12.2026 | W9: MMS и dash.js | `ManagedMediaSource=true`, `MediaSource=false`, MMS поддерживает `avc1.42E01E`; dash.js 5.3 сыграл удалённый MPD и перемотал на 133 с | W9 делать через MMS |
 
 ---
