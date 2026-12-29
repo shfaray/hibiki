@@ -53,7 +53,7 @@ Device Management → Developer App → Trust**.
 - **P0, на устройстве (4.1.1):**
   - локальный Swift-плагин `HibikiProbe` вызывается из JS: `ping` вернул `pong`, `info` отдал модель, iOS 27.3.1, 6 ядер, 2957 МБ и `backgroundModes=["audio"]`;
   - локальные MP4, TS-HLS и fMP4-HLS играют через `capacitor://`; для TS работают и относительные, и абсолютные URL сегментов; seek по локальному плейлисту работает;
-  - `AVAudioSession` переключается в `.playback/.moviePlayback`, маршрут `Speaker`; в коротком тесте видео оставалось `playing` при hidden/visible;
+  - `AVAudioSession` переключается в `.playback/.moviePlayback`, маршрут `Speaker`; звук продолжается при **заблокированном экране**;
   - PiP через `webkitSetPresentationMode` работает; лог показывает событие `presentationmodechanged`;
   - `ManagedMediaSource` есть (`MediaSource` нет), MMS поддерживает `avc1.42E01E`; dash.js 5.3 сыграл удалённый MPD и перемотал на 133 с.
 
@@ -74,6 +74,7 @@ Device Management → Developer App → Trust**.
 | Перемотка, пауза, скорость, громкость | Да | Web-плеер |
 | Пропуск опенинга/эндинга | Частично | Kodik-страница может не отдавать `parseSkipButton` в ожидаемом формате |
 | Настройки → Диагностика → iOS P0 lab | Да | Плагин, локальные MP4/TS/fMP4, аудиосессия, PiP, MMS/dash.js; проверено на 4.1.1 |
+| PiP и фоновый звук в web-плеере | Да, API проверен | В лаборатории PiP и звук при заблокированном экране работают; кнопку PiP в самом плеере ещё проверить |
 | Настройки, управление встроенным источником | Да | YummyAnime можно включить/выключить |
 | Открытие внешних ссылок | Не гарантировано | Плагин Browser в этот билд не входит; `window.open` в WKWebView может ничего не делать |
 
@@ -87,8 +88,8 @@ Device Management → Developer App → Trust**.
 | Скачивание серий (offline) | Порт загрузок на iOS не реализован, кнопка вернёт ошибку |
 | Синхронизация телефона с компьютером | Нет TCP/Bonjour-транспорта на iOS |
 | Push-уведомления о новых сериях | Нет системных уведомлений; колокольчик может показывать список, но пушей не будет |
-| Picture-in-Picture (нативный AVPlayer) | Web PiP API проверен в P0 (`webkitSetPresentationMode` работает); нативный PiP нужен только если web-плеера не хватит |
-| Фоновое воспроизведение звука | `UIBackgroundModes: audio` включён, аудиосессия работает; короткий hidden/visible тест прошёл, длительная блокировка экрана ещё не проверена |
+| Picture-in-Picture (нативный AVPlayer) | Web PiP API проверен в P0 (`webkitSetPresentationMode` работает); нативный AVPlayer не нужен для базового PiP |
+| Фоновое воспроизведение звука | Работает: `UIBackgroundModes: audio`, `.playback`-сессия, звук продолжается при заблокированном экране (P0) |
 | Блокировка ориентации, immersive, keep-awake | Нет `device`-API на iOS |
 | Встроенный браузер / прохождение Cloudflare | Не реализовано; для API YummyAnime не требуется |
 | Deep links `hibiki://` | Схема зарегистрирована, но JS-обработчика нет |
@@ -108,6 +109,7 @@ Device Management → Developer App → Trust**.
 - Безопасное хранилище: при отсутствии `crypto.subtle` используется обфускация случайным локальным ключом, **не Keychain**. Для трекерных токенов это слабее, чем на Android.
 - Плеер: для iOS принудительно выбран нативный HLS (`video.src = .m3u8`), `crossOrigin` снят, `playsInline` добавлен.
 - Локальные файлы: `Capacitor.convertFileSrc` отдаёт `capacitor://localhost/_capacitor_file_/...`; MP4 и HLS (TS и fMP4) из `Documents` играют, seek работает. Это подтверждает маршрут A для W5.
+- Фон и PiP: `UIBackgroundModes: audio` + `AVAudioSession` `.playback/.moviePlayback`; звук продолжается при заблокированном экране, PiP через `webkitSetPresentationMode` работает. Нативный AVPlayer не нужен для базового сценария.
 - DASH: `ManagedMediaSource` в WKWebView есть, `MediaSource` нет; dash.js 5.3 работает через MMS. Это основа W9, но `dashSource.ts` ещё не переключён на MMS.
 - Свои Swift-плагины: `ios/plugins/<name>/` как `file:`-пакет, `cap sync` сам добавляет его в `Package.swift` и `packageClassList`. Первый плагин — `hibiki-probe`, W0.
 - CSP: в `index.html` добавлен `'wasm-unsafe-eval'` для sql.js.
@@ -116,8 +118,8 @@ Device Management → Developer App → Trust**.
 
 1. Добавление в библиотеку, просмотр, убийство приложения, повторный запуск — сохранились ли данные.
 2. Перемотка, пауза, смена качества и озвучки, возврат из плеера и повторный запуск серии.
-3. Кнопка PiP в самом плеере (в лаборатории API работает, но кнопка `MobileControls` ещё не проверена).
-4. Фоновая блокировка экрана на 15+ секунд на реальном эпизоде и AirPlay.
+3. Кнопка PiP в самом плеере (в лаборатории API работает, но кнопка `MobileControls` ещё не проверена) и AirPlay.
+4. Фоновый звук на реальном эпизоде, а не только на тестовом MP4 из лаборатории.
 5. Тайтл без Kodik (только Aksor) — после подключения MMS в `dashSource.ts`.
 6. Настройки → Источники: включён ли YummyAnime, не падает ли экран.
 7. Переподписать IPA до 5 января 2027 года, иначе приложение перестанет запускаться.
