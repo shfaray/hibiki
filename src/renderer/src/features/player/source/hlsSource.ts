@@ -54,8 +54,10 @@ export async function startHlsSource(ctx: HlsSourceContext, earlier?: { from: nu
   const { default: HlsEngine } = await import("hls.js");
   trace(`hls.js import ready in ${Math.round(performance.now() - setupStartedAt)}ms`);
   if (isCancelled()) return;
-  elementOwnsSourceRef.current = !HlsEngine.isSupported();
-  if (!HlsEngine.isSupported()) {
+  // iOS plays HLS natively and its WKWebView has no usable MediaSource; using the element keeps
+  // every request free of the page's CORS rules, which the stream CDNs do not send headers for.
+  elementOwnsSourceRef.current = hibiki.platform === "ios" || !HlsEngine.isSupported();
+  if (elementOwnsSourceRef.current) {
     video.src = streamUrl;
     return;
   }
