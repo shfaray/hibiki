@@ -195,8 +195,9 @@ WKWebView-мост, нужно понять, как файл попадает в
 **Статус на 29.12.2026:** локальный пакет `ios/plugins/hibiki-probe` подключён через
 `file:`-зависимость. `npx cap sync ios` находит его, добавляет `HibikiProbe` в
 `ios/App/CapApp-SPM/Package.swift` и `HibikiProbePlugin` в `packageClassList`.
-Локальная веб-сборка, typecheck и тесты проходят. Осталось собрать в CI и вызвать
-`HibikiProbe.ping()` на устройстве.
+Локальная веб-сборка, typecheck и тесты проходят. CI собрал 4.1.0
+([run 52449379629](https://github.com/shfaray/hibiki/actions/runs/52449379629));
+`HibikiProbePlugin` есть в бинарнике. Осталось вызвать `HibikiProbe.ping()` на устройстве.
 
 **Оценка:** 2–4 дня.
 **Риск:** Capacitor CLI может не считать `file:`-пакет плагином. Тогда — скрипт правки
@@ -930,7 +931,7 @@ npm run test:main
 
 | Дата | Спайк | Результат | Решение |
 |---|---|---|---|
-| 29.12.2026 | W0: локальный Swift-плагин | `hibiki-probe` найден `cap sync`, попал в `Package.swift` и `packageClassList`; на устройстве ещё не вызван | собрать 4.1.0 в CI и проверить `ping` |
+| 29.12.2026 | W0: локальный Swift-плагин | `hibiki-probe` найден `cap sync`, попал в `Package.swift` и `packageClassList`; CI собрал 4.1.0, `HibikiProbePlugin` в бинарнике; на устройстве ещё не вызван | установить 4.1.0 и проверить `ping` |
 
 ---
 
