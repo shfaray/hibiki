@@ -60,6 +60,36 @@ jobs:
           grep -q 'HibikiDownloads' ios/App/CapApp-SPM/Package.swift
           grep -q 'HibikiDownloadsPlugin' ios/App/App/capacitor.config.json
 
+      # SwiftPM otherwise starts with an empty package cache on every runner and fetches
+      # ion-ios-filesystem from GitHub again, which has taken eight minutes when the network stalls.
+      # Keep the bare git repositories (survives manifest changes) and the resolved checkouts
+      # (keyed to the manifests) so a build begins with them already on disk.
+      - name: Cache Swift package repositories
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/org.swift.swiftpm
+          key: ${{ runner.os }}-swiftpm-repositories-v1
+
+      - name: Cache Swift package checkouts
+        uses: actions/cache@v4
+        with:
+          path: ios/DerivedData/SourcePackages
+          key: ${{ runner.os }}-swiftpm-checkouts-v1-${{ hashFiles('ios/App/CapApp-SPM/Package.swift', 'node_modules/@capacitor/filesystem/Package.swift', 'ios/plugins/*/Package.swift') }}
+          restore-keys: |
+            ${{ runner.os }}-swiftpm-checkouts-v1-
+
+      # Resolve before Build so a slow or failed fetch is its own step instead of two minutes of
+      # silence inside the compiler log. On a cache hit this only validates the local graph.
+      - name: Resolve Swift packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -derivedDataPath ios/DerivedData \
+            -resolvePackageDependencies
+
       - name: Read the version
         id: version
         shell: bash
