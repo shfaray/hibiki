@@ -145,7 +145,7 @@ final class DownloadSession: NSObject, URLSessionDataDelegate {
     /// The last byte count a progress event carried. On cancel the file is truncated back to it,
     /// so a resume Range starts exactly where the JS downloader believes the file ends.
     private var lastReportedBytes = 0
-    private var expectedLength = -1
+    private var expectedLength: Int64 = -1
     private var responseStatus = 0
     private var responseHeaders: [String: [String]] = [:]
     private var openResolved = false
@@ -384,7 +384,7 @@ final class DownloadSession: NSObject, URLSessionDataDelegate {
         if !force && now.timeIntervalSince(lastProgressAt) < 0.2 { return }
         lastProgressAt = now
         lastReportedBytes = bytesWritten
-        plugin?.emitProgress(id: id, received: bytesWritten, total: Int(expectedLength))
+        plugin?.emitProgress(id: id, received: bytesWritten, total: Int(clamping: expectedLength))
     }
 
     private func cleanup() {
