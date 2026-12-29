@@ -73,3 +73,6 @@ temp/
 
 # iOS IPA output
 dist-ios/
+
+# Stray Electron main bundle emitted into the repository root
+/index.js
