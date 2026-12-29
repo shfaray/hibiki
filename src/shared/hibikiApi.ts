@@ -469,6 +469,9 @@ export interface HibikiApi {
     /** Where the page loads a downloaded file from, where that is not the desktop's
      * `hibiki-download:` scheme (Android: its local server). */
     fileUrl?(filePath: string): string;
+    /** Writes a generated HLS playlist for a downloaded episode and returns its playable URL.
+     * Present where a data: playlist is not reliable (iOS). */
+    playlistUrl?(key: string, text: string): Promise<string>;
     onProgress(callback: (progress: DownloadProgress) => void): () => void;
   };
 }

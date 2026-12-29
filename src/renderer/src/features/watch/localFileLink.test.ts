@@ -66,4 +66,21 @@ describe("openLocalFile", () => {
     await openLocalFile(file({ filePath: "ep.ts", durationMs: null }));
     expect(find).not.toHaveBeenCalled();
   });
+
+  it("writes the playlist through the iOS hook instead of a data: URL", async () => {
+    find.mockResolvedValue(null);
+    const playlistUrl = vi.fn(async (_key: string, text: string) => {
+      expect(text).toContain("#EXTM3U");
+      expect(text).toContain("file:ep.ts");
+      return "ios:playlists/ep.m3u8";
+    });
+    vi.stubGlobal("window", { hibiki: { downloads: { playlistUrl } } });
+    try {
+      const link = await openLocalFile(file({ filePath: "ep.ts" }));
+      expect(link.url).toBe("ios:playlists/ep.m3u8");
+      expect(playlistUrl).toHaveBeenCalledWith("ep.ts#video#whole", expect.stringContaining("#EXT-X-ENDLIST"));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

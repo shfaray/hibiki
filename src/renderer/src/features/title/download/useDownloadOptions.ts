@@ -23,8 +23,10 @@ export function useDownloadOptions({ sourceId, animeId, groupId, probe, enabled 
     enabled: enabled && probe !== null,
   });
   // Same "can this actually be saved to disk" rule as resolveAndRunDownload's own check: an embed
-  // page, a DASH manifest or a link with a separate audio track can't be written out by this app.
-  const downloadable = (linksQuery.data ?? []).filter((l: PlayerLink) => (l.type === "DIRECT_HLS" || l.type === "DIRECT_MP4") && !l.audioUrl);
+  // page or a DASH manifest can't be written out. HLS may carry its audio as a second playlist
+  // (downloadHls saves it beside the video and localFileLink pairs it again); a separate audio
+  // track beside a direct MP4 is not part of the saved file, so that stays out.
+  const downloadable = (linksQuery.data ?? []).filter((l: PlayerLink) => l.type === "DIRECT_HLS" || (l.type === "DIRECT_MP4" && !l.audioUrl));
   const seen = new Map<string, PlayerLink>();
   for (const link of downloadable) {
     if (!link.quality) continue;

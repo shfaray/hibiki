@@ -13,6 +13,7 @@ let package = Package(
     dependencies: [
         .package(name: "capacitor-ios", path: "symlinks/capacitor-ios"),
         .package(name: "CapacitorFilesystem", path: "../../../node_modules/@capacitor/filesystem"),
+        .package(name: "HibikiDownloads", path: "../../plugins/hibiki-downloads"),
         .package(name: "HibikiProbe", path: "../../plugins/hibiki-probe")
     ],
     targets: [
@@ -21,6 +22,7 @@ let package = Package(
             dependencies: [
                 .product(name: "Capacitor", package: "capacitor-ios"),
                 .product(name: "CapacitorFilesystem", package: "CapacitorFilesystem"),
+                .product(name: "HibikiDownloads", package: "HibikiDownloads"),
                 .product(name: "HibikiProbe", package: "HibikiProbe")
             ]
         )

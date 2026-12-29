@@ -57,6 +57,8 @@ jobs:
           set -euo pipefail
           grep -q 'HibikiProbe' ios/App/CapApp-SPM/Package.swift
           grep -q 'HibikiProbePlugin' ios/App/App/capacitor.config.json
+          grep -q 'HibikiDownloads' ios/App/CapApp-SPM/Package.swift
+          grep -q 'HibikiDownloadsPlugin' ios/App/App/capacitor.config.json
 
       - name: Read the version
         id: version

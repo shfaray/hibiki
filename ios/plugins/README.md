@@ -22,6 +22,10 @@ method list.
 The TypeScript port of the feature still belongs in `src/platform/ios/`; the plugin package is
 only the native transport, not a second platform layer.
 
-Current probe: `hibiki-probe` (`HibikiProbe` in JS, `HibikiProbePlugin` in Swift). It exists for
-the P0 device lab in Settings → Diagnostics and is not a production feature. Remove it once W0
-has proved the packaging path and the W5/W8/W9 spikes are recorded in `../ROADMAP.md`.
+Current plugins:
+
+- `hibiki-downloads` (`HibikiDownloads`) — the production `DownloadTransferPort`: URLSession
+  streams a response to disk, appends HLS segments, reports progress and resolves the app's
+  `/hibiki/...` paths to Documents.
+- `hibiki-probe` (`HibikiProbe`) — the P0 device lab in Settings → Diagnostics. It is not a
+  production feature; remove it once W5/W8/W9 no longer need it.
